@@ -18,7 +18,7 @@
     <label>① 対象シリーズを選択：</label><br>
 
     <select id="seriesSelect">
-        <option value="autumn">2026 Autumn</option>
+        <option value="winter">2027 Winter</option>
     </select>
 
     <span id="seriesStatus" style="margin-left:8px; color:blue;"></span>
@@ -61,7 +61,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
 <!--★シリーズ切替ポイント★-->
 <div style="margin-top:10px;">
-    <a href="/admin/race_autumn">
+    <a href="/admin/race_winter">
         ② new 新規レースを登録する
     </a>
 </div>
@@ -73,7 +73,7 @@ document.addEventListener("DOMContentLoaded", () => {
 </div>
 
 <!--<script>
-    localStorage.setItem("series", "autumn");  
+    localStorage.setItem("series", "winter");  
 </script>-->
 
 <script>
@@ -91,7 +91,7 @@ document.addEventListener("DOMContentLoaded", () => {
     </select>
 
     <!--★シリーズ切替ポイント★-->
-    <a href="#" onclick="runCalc('2026_autumn'); return false;">集計する</a>
+    <a href="#" onclick="runCalc('2027_winter'); return false;">集計する</a>
     <span id="calcStatus" style="margin-left:8px; color:red;"></span>  <!-- ★ここを追加 -->
 </div>
 

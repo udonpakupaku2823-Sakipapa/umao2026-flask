@@ -128,8 +128,8 @@
     </div>
 
     <br>
-        <h2>【2026年下期大会】</h2>
-    <h3>【第２回Ａｕｔｕｍｎシリーズ】　10/3京都大賞典～12/27有馬記念までの３４戦</h3>
+        <h2>【2027年上期大会】</h2>
+    <h3>【第３回Ｗｉｎｔｅｒシリーズ】　1/1京都金杯～3/28高松宮記念までの３７戦</h3>
     <br>
 
     <!-- 個人ランキングボタン -->
@@ -167,6 +167,10 @@ document.addEventListener("DOMContentLoaded", () => {
         indicator.textContent = "2026 Autumn シリーズ";
         rankingBtn.onclick = () => location.href = "/autumn_ranking";
 
+    } else if (series === "winter" || series === "2027_winter") {
+        indicator.textContent = "2027 Winter シリーズ";
+        rankingBtn.onclick = () => location.href = "/winter_ranking";
+    
     } else {
         indicator.textContent = "シリーズ未選択";
         rankingBtn.onclick = () => alert("シリーズを選択してください");
@@ -182,7 +186,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
 <div style="margin-top:20px; display:flex; gap:15px;">
     <!-- レース別個人マーク（明るい緑） -->
-    {% set series_url = series.split('_')[1] if series.startswith('2026_') else series %} 
+    <!--{% set series_url = series.split('_')[1] if series.startswith('2027_') else series %} -->
+    {% set series_url = series.split('_')[-1] %}    
     <button type="button"
         {% if series_url == 'summer' %}
             onclick="location.href='/marks_list'"
@@ -227,6 +232,8 @@ document.addEventListener("DOMContentLoaded", () => {
         const series = localStorage.getItem("series");
         if (series === "autumn") {
             location.href = "/autumn_ranking";
+        } else if (series === "winter") {
+            location.href = "/winter_ranking";
         } else {
             location.href = "/ranking";
         }
@@ -241,8 +248,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     <!--★シリーズ切替ポイント★-->
      ◆◆◆次回以降シリーズ開催予告◆◆◆<br>
-    【第３回Ｗｉｎｔｅｒシリーズ】１月京都金杯　　　　　　～３月高松宮記念　までの？？戦予定（ＪＲＡスケジュール未発表）<br>
-    【第４回Ｓｐｒｉｎｇシリーズ】４月チャーチルダウンズＣ～６月宝塚記念　　までの？？戦予定（ＪＲＡスケジュール未発表）<br>
+    【第４回Ｓｐｒｉｎｇシリーズ】４月チャーチルダウンズＣ～６月宝塚記念　　までの２８戦予定<br>
     <div style="margin-top:20px;"></div>
 
 
