@@ -8,9 +8,12 @@ const urlParams = new URLSearchParams(window.location.search);
 const raceId = urlParams.get("raceId");
 
 const series = urlParams.get("series") || "summer";  //デフォルトシリーズ
-const baseCollection = series === "autumn" ? "races_2026_autumn" : "races";
-//const baseCollection = series === "winter" ? "races_2027_winter" : "races";
-//const baseCollection = series === "spring" ? "races_2027_spring" : "races";
+
+// シリーズ別 Firebase コレクション
+const baseCollection =
+    series === "autumn" ? "races_2026_autumn" :
+    series === "winter" ? "races_2027_winter" :
+    "races";
 
 
 
@@ -59,6 +62,9 @@ function generateWaku(num) {
 
 // STEP2 初期ロード
 async function loadEntry() {
+    console.log("raceId =", raceId);
+    console.log("series =", series);
+    console.log("baseCollection =", baseCollection);
     // レース情報取得
     //シリーズ切り替え4/4
     //2026summer
@@ -66,10 +72,20 @@ async function loadEntry() {
     //2026autumn
     //const raceDoc = await db.collection("races_2026_autumn").doc(raceId).get();
     const raceDoc = await db.collection(baseCollection).doc(raceId).get();
+    //if (!raceDoc.exists) {
+    //    alert("レースデータが存在しません");
+    //    return;
+    //}
     if (!raceDoc.exists) {
-        alert("レースデータが存在しません");
-        return;
-    }
+    console.error("レースデータが見つかりません", {
+        raceId: raceId,
+        series: series,
+        baseCollection: baseCollection
+    });
+
+    alert("レースデータが存在しません");
+    return;
+}
 
     const race = raceDoc.data();
     const num = Number(race.numHorses);
