@@ -177,6 +177,68 @@ def autumn2026_menu():
                            filename=filename,
                            image_files=fixed_files)
 
+#シーズン替え 1/18
+# @app.route("/2027/winter", methods=["GET", "POST"])
+def winter2027_menu():
+    print("METHOD:", request.method)
+
+    # ★ Winter アクセスログ
+    db.collection("access_logs_winter").add({
+        "timestamp": datetime.datetime.now(),
+        "ip": request.remote_addr
+    })
+
+    # ★ Winter 用 races を取得（Firestore 側で作る必要あり）
+    #races_ref = db.collection("races_2027_winter").get()
+    #races_ref = db.collection(""baseCollection"").get()
+    races_ref = db.collection("races").get()
+
+    race_info = {}
+    for doc in races_ref:
+        data = doc.to_dict()
+        race_info[doc.id] = data.get("grade", "OTHER")
+
+    # ★ static の PNG 読み込み（Summer と同じ）
+    image_files = {**fixed_files, **auto_files}
+
+    # ★ Winter 用 options
+    options = [race_id for race_id in race_info.keys() if race_id in image_files]
+    options = sorted(options, reverse=True)
+
+    # ★ 色付け（Summer と同じ）
+    options_with_color = []
+    for opt in options:
+        grade = race_info.get(opt, "OTHER")
+        if grade == "G1":
+            color = "blue"
+        elif grade == "G2":
+            color = "red"
+        elif grade == "G3":
+            color = "green"
+        else:
+            color = "black"
+        options_with_color.append({"name": opt, "color": color})
+
+    # ★ POST のときは race を受け取る
+    if request.method == "POST":
+        race = request.form.get("race")
+        return redirect(f"/2027/winter?race={race}")
+
+    # ★ GET のとき race を取得
+    race = request.args.get("race") or request.form.get("race")
+
+    # ★ winter 用のデフォルト画像（必要なら変更）
+    filename = image_files.get(race, "2026年うま王.png")
+
+    nickname = request.args.get("nickname", "")
+
+    return render_template("main_winter.html",
+                           nickname=nickname,
+                           options=options_with_color,
+                           race=race,
+                           filename=filename,
+                           image_files=fixed_files)
+
 
 # -------------------------
 # ① レシスター設置
@@ -281,6 +343,7 @@ def compare(raceId):
 # -------------------------
 # ② 予想コンテストエントリ画面表示
 # -------------------------
+#シーズン替え 2/18
 @app.route('/admin/race')
 def admin_race():
     return render_template('admin/race.html')
@@ -289,8 +352,11 @@ def admin_race():
 def admin_race_autumn():
     return render_template("admin/race_autumn.html")
 
+@app.route("/admin/race_winter")
+def admin_race_winter():
+    return render_template("admin/race_winter.html")
 
-
+#シーズン替え 3/18
 @app.route("/admin/race_autumn/entry")
 def admin_race_autumn_entry():
     race_id = request.args.get("raceId")
@@ -308,10 +374,32 @@ def admin_race_autumn_entry():
 
     return render_template("admin/entry.html",
                        raceId=race_id,
-                       horses=horses)
+                       horses=horses,
+                       series="autumn")
+
+@app.route("/admin/race_winter/entry")
+def admin_race_winter_entry():
+    race_id = request.args.get("raceId")
+    #★シリーズ切替ポイント★
+    #series = request.args.get("series", "summer")
+    #series = request.args.get("series", "autumn")
+    series = request.args.get("series", "winter")
+    #baseCollection = "races_2026_autumn" if series == "autumn" else "races"
+    baseCollection = "races_2027_winter" if series == "winter" else "races"
+    #baseCollection = "races_2027_spring" if series == "spring" else "races"
 
 
+    #horses_ref = db.collection("races_2026_autumn").document(race_id).collection("horses").get()
+    horses_ref = db.collection(baseCollection).document(race_id).collection("horses").get()
+    horses = [h.to_dict() for h in horses_ref]
 
+    return render_template("admin/entry.html",
+                       raceId=race_id,
+                       horses=horses,
+                       series="winter")
+
+
+#シーズン替え 4/18
 @app.route("/admin/race_autumn/save_entry", methods=["POST"])
 def admin_race_autumn_save_entry():
     race_id = request.form.get("raceId")
@@ -320,6 +408,45 @@ def admin_race_autumn_save_entry():
     #series = request.args.get("series", "summer")
     #baseCollection = "races_2026_autumn" if series == "autumn" else "races"
     #baseCollection = "races_2027_winter" if series == "winter" else "races"
+    #baseCollection = "races_2027_spring" if series == "spring" else "races"
+
+
+    #race_doc = db.collection("races_2026_autumn").document(race_id).get()
+    race_doc = db.collection(baseCollection).document(race_id).get()
+    numHorses = int(race_doc.to_dict().get("numHorses", 6))
+
+    # 参加者数
+    numParticipants = request.form.get("numParticipants", "")
+    isOfficial = request.form.get("isOfficial") == "on"
+
+    #db.collection("races_2026_autumn").document(race_id).update({
+    db.collection(baseCollection).document(race_id).update({
+        "numParticipants": numParticipants,
+        "isOfficial": isOfficial
+    })
+
+    # 馬ごとの情報保存
+    for i in range(1, numHorses + 1):
+        name = request.form.get(f"horseName{i}", "")
+        finish = request.form.get(f"finish{i}", "")
+        popularity = request.form.get(f"popularity{i}", "")
+
+        #db.collection("races_2026_autumn").document(race_id).collection("horses").document(str(i)).update({
+        db.collection(baseCollection).document(race_id).collection("horses").document(str(i)).update({
+            "name": name,
+            "finish": finish,
+            "popularity": popularity
+        })
+
+    return redirect("/admin/menu")
+
+@app.route("/admin/race_winter/save_entry", methods=["POST"])
+def admin_race_winter_save_entry():
+    race_id = request.form.get("raceId")
+    series = request.form.get("series", "winter")
+    #series = request.args.get("series", "summer")
+    #baseCollection = "races_2026_autumn" if series == "autumn" else "races"
+    baseCollection = "races_2027_winter" if series == "winter" else "races"
     #baseCollection = "races_2027_spring" if series == "spring" else "races"
 
 
@@ -405,6 +532,7 @@ def admin_race_autumn_save_entry():
 #        series=series   # ← ★これが絶対必要！
 #    )
 
+#シーズン替え 5/18
 @app.route("/marks_list")  #2026summer用
 def marks_list():
     races_ref = db.collection("races").stream()
@@ -549,9 +677,79 @@ def marks_list_autumn():
         user_list=user_list
     )
 
+@app.route("/marks_list_winter")
+def marks_list_winter():
+    baseCollection = "races_2027_winter"
+
+    races_ref = db.collection(baseCollection).stream()
+
+    race_summary = []
+    user_set = set()
+
+    for r in races_ref:
+        race_id = r.id
+        race = r.to_dict()
+
+        if race.get("isOfficial", True) is not True:
+            continue
+
+        # 勝ち馬
+        winner_query = db.collection(baseCollection).document(race_id)\
+            .collection("horses").where("finish", "==", "1").get()
+
+        winner_name = "-"
+        winner_pop = "-"
+
+        for w in winner_query:
+            wd = w.to_dict()
+            winner_name = wd.get("name", "-")
+            winner_pop = wd.get("pop") or wd.get("populality") or wd.get("popularity") or "-"
+
+        # marks
+        marks_docs = db.collection(baseCollection).document(race_id)\
+            .collection("marks").stream()
+
+        marks_dict = {}
+
+        for m in marks_docs:
+            user = m.id
+            d = m.to_dict()
+
+            if winner_name == "-":
+                marks_dict[user] = "-"
+            else:
+                mark = d.get(winner_name, "-")
+                marks_dict[user] = mark
+
+            user_set.add(user)
+
+        race_summary.append({
+            "race_id": race_id,
+            "grade": race.get("grade", ""),
+            "date": race.get("date", ""),
+            "race_name": race.get("name", ""),
+            "winner_name": winner_name,
+            "winner_pop": winner_pop,
+            "participants": race.get("participants", "-"),
+            "marks": marks_dict
+        })
+
+    user_list = sorted(list(user_set))
+
+    race_summary = sorted(
+        race_summary,
+        key=lambda x: x["date"],
+        reverse=True
+    )
+
+    return render_template(
+        "marks_list_winter.html",
+        race_summary=race_summary,
+        user_list=user_list
+    )
 
 
-
+#シーズン替え 6/18
 @app.route("/select_race")
 def select_race():
     races = db.collection("races").order_by("date", direction="DESCENDING").get()
@@ -563,7 +761,8 @@ def select_race():
             "id": doc.id,
             "name": d["name"],
             "date": d["date"],
-            "series": d.get("series", "2026_autumn"),   # ← これを追加
+            #"series": d.get("series", "2026_autumn"),   # ← これを追加
+            "series": d.get("series", "2007_summer"), 
             "is_closed": d.get("is_closed", False)
         })
 
@@ -592,11 +791,13 @@ def select_race():
 #        return redirect("/contest")
 #    return redirect(f"/marks/{raceId}")
 
+#シーズン替え 7/18
 def contest_select():
     # Firestore からレース一覧を日付降順で取得
     #races_ref = db.collection("races").order_by("date", direction="DESCENDING").get()
     # ★ 現在のシリーズを決める（例：2026_autumn）
-    current_series = "2026_autumn"
+    #current_series = "2026_autumn"
+    current_series = "2027_winter"
     # ★ シリーズ別コレクションを読む
     races_ref = db.collection(f"races_{current_series}").order_by("date", direction="DESCENDING").get()
 
@@ -816,7 +1017,7 @@ def api_summer_points():
 def summer_graph():
     return render_template("graph.html")
 
-
+#シーズン替え 8/18
 #----------------------
 # ② point獲得推移グラフ化（ルート追加）    2026年秋
 # -------------------------
@@ -824,6 +1025,14 @@ def summer_graph():
 def autumn_graph():
     return render_template("graph_autumn.html")
 
+#----------------------
+# ② point獲得推移グラフ化（ルート追加）    2027年冬
+# -------------------------
+@app.route("/winter_graph")
+def winter_graph():
+    return render_template("graph_winter.html")
+
+#シーズン替え 9/18
 #----------------------
 # ② point獲得推移グラフ化    2026年秋
 # ----------------------
@@ -887,6 +1096,69 @@ def api_autumn_points():
 
     return jsonify(result)
 
+#----------------------
+# ② point獲得推移グラフ化    2027年冬
+# ----------------------
+@app.route("/api/winter_points")
+def api_winter_points():
+    db = admin_firestore.client()
+
+    races_ref = db.collection("races_2027_winter").order_by("date")
+    #races_ref = db.collection(baseCollection).order_by("date")
+    race_docs = races_ref.stream()
+
+    labels = []
+    autumn_race_ids = []
+    race_id_to_name = {}
+
+    # Autumn シリーズの期間（例：10月〜12月）
+    start_date = datetime.datetime(2027, 1, 1)
+    end_date   = datetime.datetime(2027, 3, 31)
+
+    for doc in race_docs:
+        data = doc.to_dict()
+        race_date = data["date"]
+
+        if isinstance(race_date, str):
+            race_date = datetime.datetime.strptime(race_date, "%Y-%m-%d")
+        elif hasattr(race_date, "timestamp"):
+            race_date = race_date.replace(tzinfo=None)
+
+        if start_date <= race_date <= end_date:
+            labels.append(data["name"])
+            autumn_race_ids.append(doc.id)
+
+        race_id_to_name[doc.id] = data["name"]
+
+    result = {
+        "labels": labels,
+        "points": {}
+    }
+
+    users_ref = db.collection("points_2027_winter")
+    users = users_ref.stream()
+
+    for user in users:
+        user_id = user.id
+        user_races_ref = db.collection("points_2027_winter").document(user_id).collection("races")
+        user_race_docs = user_races_ref.stream()
+
+        race_point_list = []
+
+        for doc in user_race_docs:
+            data = doc.to_dict()
+            race_id = doc.id
+
+            if race_id in autumn_race_ids:
+                race_point_list.append({
+                    "race": race_id_to_name.get(race_id),
+                    "point": data.get("point", 0)
+                })
+
+        result["points"][user_id] = race_point_list
+
+    return jsonify(result)
+
 
 #----------------------
 # ② WEBアイコン化
@@ -922,15 +1194,18 @@ def main():
     #filename = None
     #race = None
 
+    #シーズン替え 10/18
     # ★★★ Firestore から races を全部取得（ここに入れる）
     #★シリーズ切替ポイント★
     #2026summer
     summer2026_ref = db.collection("races").get()
     #2026autumn
     autumn2026_ref = db.collection("races_2026_autumn").get()    
+    #2027winter    
+    winter2027_ref = db.collection("races_2027_winter").get()        
 
     # 合体
-    races_ref = list(summer2026_ref) + list(autumn2026_ref)
+    races_ref = list(summer2026_ref) + list(autumn2026_ref) + list(winter2027_ref)
 
 
     race_info = {}
@@ -1030,6 +1305,7 @@ def add_header(response):
     response.headers['Expires'] = '0'
     return response
 
+#シーズン替え 11/18
 # -------------------------
 # ② レース苑エントリーID取得
 # -------------------------
@@ -1045,6 +1321,11 @@ def admin_entry():
     else:
         baseCollection = "races"
 
+    if series == "winter":
+        baseCollection = "races_2027_winter"
+    else:
+        baseCollection = "races"    
+
     #race_doc = db.collection("races").document(raceId).get()
     race_doc = db.collection(baseCollection).document(raceId).get()    
     race = race_doc.to_dict()
@@ -1058,6 +1339,7 @@ def admin_entry():
         baseCollection=baseCollection
     )
 
+#シーズン替え 12/18
 # -------------------------
 # ② 管理者メニュー
 # -------------------------
@@ -1066,8 +1348,8 @@ def admin_menu():
     nickname = request.args.get("nickname")  # ← 追加
 
     #★シリーズ切替ポイント★
-    series_list = ["2026_autumn"]
-    #series_list = ["2027_winter"]
+    #series_list = ["2026_autumn"]
+    series_list = ["2027_winter"]
     #series_list = ["2027_spring"]
     race_list = []
 
@@ -1090,13 +1372,15 @@ def admin_menu():
                            nickname=nickname)
 
 
+#シーズン替え 13/18
 @app.route("/admin/entry/new")
 def admin_entry_new():
     return render_template(
         "admin/entry.html",
         race=None,
         raceId="new",
-        series="autumn"   # ← 必須
+        #series="autumn"   # ← 必須
+        series="winter"   # ← 必須
     )
 
 #@app.route("/admin/entry/select")
@@ -1105,6 +1389,7 @@ def admin_entry_new():
 #    race_list = sorted([r.id for r in races], reverse=True)
 #    return render_template("race_select.html", race_list=race_list)
 
+#シーズン替え 14/18
 @app.route("/admin/entry/select")
 def admin_entry_select():
 
@@ -1115,12 +1400,17 @@ def admin_entry_select():
     else:
         baseCollection = "races"
 
+    if series == "winter":
+        baseCollection = "races_2027_winter"
+    else:
+        baseCollection = "races"    
+
     races = db.collection(baseCollection).stream()
     race_list = sorted([r.id for r in races], reverse=True)
 
     return render_template("race_select.html", race_list=race_list, series=series)
 
-
+#シーズン替え 15/18
 @app.route("/admin/entry/edit")
 def admin_entry_edit():
     series = request.args.get("series", "summer")
@@ -1130,6 +1420,11 @@ def admin_entry_edit():
         baseCollection = "races_2026_autumn"
     else:
         baseCollection = "races"
+
+    if series == "winter":
+        baseCollection = "races_2027_winter"
+    else:
+        baseCollection = "races"    
 
     raceId = request.args.get("raceId")
     race_doc = db.collection(baseCollection).document(raceId).get()
@@ -1142,6 +1437,7 @@ def admin_entry_edit():
         series=series
     )
 
+#シーズン替え 16/18
 # -------------------------
 # ② マークの結果集計
 # -------------------------
@@ -1153,7 +1449,8 @@ def admin_marks(race_id):
     #race_ref = db.collection("races").document(race_id)
     #series = request.args.get("series", "summer")
     #baseCollection = "races" if series == "summer" else f"races_{series}"
-    series = request.args.get("series", "autumn")
+    #series = request.args.get("series", "autumn")
+    series = request.args.get("series", "winter")
     baseCollection = "races" if series == "summer" else f"races_{series}"
 
     race_ref = db.collection(baseCollection).document(race_id)
@@ -1204,6 +1501,7 @@ def admin_marks(race_id):
         marks_data=marks_data
     )
 
+#シーズン替え 17/18
 # -------------------------
 # ② ランキング作成(２０２６Summer)
 # -------------------------
@@ -1283,6 +1581,46 @@ def autumn_ranking():
         series="2026_autumn"
     )
 
+# -------------------------
+# ② ランキング作成(2027winter)
+# -------------------------
+@app.route("/winter_ranking")
+def winter_ranking():
+
+    db = admin_firestore.client()
+    points_ref = db.collection("points_2027_winter").stream()
+    now = datetime.datetime.now(ZoneInfo("Asia/Tokyo")).strftime("%Y-%m-%d")
+
+    ranking_list = []
+
+    for p in points_ref:
+        data = p.to_dict()
+        data["nickname"] = p.id
+        ranking_list.append(data)
+
+
+    ranking_list = sorted(
+        ranking_list,
+        key=lambda x: (
+            x["total"],
+            x["hitUma"],
+            x["hitMaru"],
+            x["hitSankaku"],
+            x["hitBatsu"],
+            x["hitG1"],
+            x["hitG2"],
+            x["hitG3"]
+        ),
+        reverse=True
+    )
+
+    #return render_template("ranking_autumn.html", ranking_list=ranking_list, now=now)
+    return render_template(
+        "ranking_winter.html",
+        ranking_list=ranking_list,
+        now=now,
+        series="2027_winter"
+    )
 
 # -------------------------
 # ② 大会対象レースのチェック
@@ -1317,13 +1655,23 @@ def admin_race_save():
 
     return redirect(f"/admin/entry?raceId={race_id}&series=summer")
 
-# 2026autumn専用
-@app.route("/admin/race/save_autumn", methods=["POST"])
-def admin_race_save_autumn():
+#シーズン替え 18/18
+#★シリーズ切替ポイント★
+# 2027winter専用作ってください
+#@app.route("/admin/race/save_2027_winter", methods=["POST"])
+#def admin_race_save_winter():
+
+# 2026autumn専用⇒2027winterへ
+#@app.route("/admin/race/save_autumn", methods=["POST"])
+#def admin_race_save_autumn():
+@app.route("/admin/race/save_winter", methods=["POST"])
+def admin_race_save_winter():
 
     # ★シリーズ切り替え（必須）
-    series = request.form.get("series", "autumn")   # autumn固定でもOK
-    baseCollection = "races_2026_autumn" if series == "autumn" else "races"    
+    #series = request.form.get("series", "autumn")   # autumn固定でもOK
+    #baseCollection = "races_2026_autumn" if series == "autumn" else "races"    
+    series = request.form.get("series", "winter")   # autumn固定でもOK
+    baseCollection = "races_2027_winter" if series == "winter" else "races"      
     race_name = request.form.get("raceName")
     race_date = request.form.get("raceDate")
     race_grade = request.form.get("raceGrade")
@@ -1341,12 +1689,10 @@ def admin_race_save_autumn():
         "isOfficial": isOfficial
     })
 
-    return redirect(f"/admin/entry?raceId={race_id}&series=autumn")
+    #return redirect(f"/admin/entry?raceId={race_id}&series=autumn")
+    return redirect(f"/admin/entry?raceId={race_id}&series=winter")
 
-#★シリーズ切替ポイント★
-# 2027winter専用作ってください
-#@app.route("/admin/race/save_2027_winter", methods=["POST"])
-#def admin_race_save_winter():
+
 
 
 @app.route("/admin/race_list")
